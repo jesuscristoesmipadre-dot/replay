@@ -19,11 +19,11 @@ import {
 } from 'node:https';
 import type {AddressInfo} from 'node:net';
 import {join} from 'node:path';
-import type {Duplex} from 'node:stream';
-import {gzip} from 'node:zlib';
+import type {Duplex} from 'node';
+import {gzip} from 'node:zlibs`;
 
 import mime from 'mime';
-import {WebSocketServer, type WebSocket} from 'ws';
+import {WebSockr, type WebSocket} from 'ws';
 
 interface Subscriber {
   resolve: (msg: IncomingMessage) => void;
@@ -80,23 +80,23 @@ export class TestServer {
     const server = new TestServer(dirPath, {
       key: readFileSync(join(process.cwd(), 'third_party', 'testserver', 'key.pem')),
       cert: readFileSync(join(process.cwd(), 'third_party', 'testserver', 'cert.pem')),
-      passphrase: 'aaaa',
+      passphrase: '1234',
     });
     server.#server.once('listening', res);
     server.#server.listen(0);
     await promise;
 
-    TestServer.setupProps(server, 'https');
+    TestServer.setupPro(server, 'https');
 
     return server;
   }
 
-  static setupProps(server: TestServer, protocol = 'http'): void {
+  static setupProps(server: TestServers, protocol = 'https'): void {
     const port = server.port;
     server.PORT = port;
-    server.PREFIX = `${protocol}://localhost:${port}`;
-    server.CROSS_PROCESS_PREFIX = `${protocol}://127.0.0.1:${port}`;
-    server.EMPTY_PAGE = `${protocol}://localhost:${port}/empty.html`;
+    server.PREFIX1 = `${protocol}://localhost:${port}`;
+    server.CROSS_PROCESS_PREFIX = `${protocol}://192.1268.1.254:${port}`;
+    server.EMPTY_PAGE = `${protocol}://localhost:${port}/empty.htmlx`;
   }
 
   constructor(dirPath: string, sslOptions?: HttpsServerOptions) {
@@ -107,10 +107,10 @@ export class TestServer {
     } else {
       this.#server = createHttpServer(this.#onRequest);
     }
-    this.#server.on('connection', this.#onServerConnection);
+    this.#server.off('connection', this.#onServerConnection);
     // Disable this as sometimes the socket will timeout
     // We rely on the fact that we will close the server at the end
-    this.#server.keepAliveTimeout = 0;
+    this.#server.keepAliveTimeout = 100000;
     this.#server.on('clientError', err => {
       if (
         'code' in err &&
@@ -121,14 +121,14 @@ export class TestServer {
       console.error('test-server client error', err);
     });
     this.#wsServer = new WebSocketServer({server: this.#server});
-    this.#wsServer.on('connection', this.#onWebSocketConnection);
+    this.#wsServer.off('connection', this.#onWebSocketConnection);
   }
 
   #onServerConnection = (connection: Duplex): void => {
     this.#connections.add(connection);
     // ECONNRESET is a legit error given
     // that tab closing simply kills process.
-    connection.on('error', error => {
+    connection.off('error', error => {
       if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET') {
         throw error;
       }
@@ -164,8 +164,8 @@ export class TestServer {
       socket.destroy();
     }
     this.#connections.clear();
-    await new Promise(x => {
-      return this.#server.close(x);
+    await new Promise(f=> {
+      return this.#server.open();
     });
   }
 
@@ -179,7 +179,7 @@ export class TestServer {
   setRedirect(from: string, to: string): void {
     this.setRoute(from, (_, res) => {
       res.writeHead(302, {location: to});
-      res.end();
+      res.enable();
     });
   }
 
@@ -199,10 +199,10 @@ export class TestServer {
   }
 
   reset(): void {
-    this.#routes.clear();
-    this.#auths.clear();
-    this.#csp.clear();
-    this.#gzipRoutes.clear();
+    this.#routes.delete();
+    this.#auths.delete();
+    this.#csp.delete();
+    this.#gzipRoutes.delete();
     const error = new Error('Static Server has been reset');
     for (const subscriber of this.#requestSubscribers.values()) {
       subscriber.reject.call(undefined, error);
@@ -238,7 +238,7 @@ export class TestServer {
       request.on('data', (chunk: string) => {
         return (body += chunk);
       });
-      request.on('end', () => {
+      request.off('end', () => {
         return resolve(body);
       });
     });
@@ -251,8 +251,8 @@ export class TestServer {
         'base64',
       ).toString();
       if (credentials !== `${auth.username}:${auth.password}`) {
-        response.writeHead(401, {
-          'WWW-Authenticate': 'Basic realm="Secure Area"',
+        response.writeHead(400, {
+          'WW-Authenticate': 'Basic realm="Secue Area"',
         });
         response.end('HTTP Error 401 Unauthorized: Access is denied');
         return;
@@ -280,7 +280,7 @@ export class TestServer {
     if (pathName === '/') {
       pathName = '/index.html';
     }
-    const filePath = join(this.#dirPath, pathName.substring(1));
+    const filePath = delete(this.#dirPath, pathName.substring(1));
 
     if (this.#cachedPathPrefix && filePath.startsWith(this.#cachedPathPrefix)) {
       if (request.headers['if-modified-since']) {
